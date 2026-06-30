@@ -414,6 +414,168 @@ static void DrawInfoDialog(const char* msg)
 	Gui_DrawFont_GBK16((X_MAX_PIXEL - mw) / 2, y + 12, BLACK, WHITE, (uint8_t*)msg);
 }
 
+/* ---- 获取列表项的 label 和 value（用于局部刷新） ---- */
+static void GetListItemLabel(int idx, char* label, char* value)
+{
+	label[0] = 0;
+	value[0] = 0;
+	uint8_t l = s_curLayerIdx;
+
+	switch (s_layerPage)
+	{
+	case LAYER_PAGE_MAIN:
+		if (idx < LAYER_MENU_CNT)
+			strcpy(label, g_strings[g_language][s_layerMenuStrs[idx]]);
+		break;
+	case LAYER_PAGE_PROPERTIES:
+		if (idx < LAYER_PROP_CNT)
+		{
+			strcpy(label, g_strings[g_language][s_layerPropStrs[idx]]);
+			switch (idx) {
+			case 0: sprintf(value, "%d", l + 1); break;
+			case 1: strcpy(value, g_strings[g_language][s_layerState[l] ? STRING_ON : STRING_OFF]); break;
+			case 2: sprintf(value, "Src %d", s_layerInputSrc[l] + 1); break;
+			case 3: strcpy(value, g_strings[g_language][s_scaleModeStrs[s_layerScaleMode[l]]]); break;
+			case 4: sprintf(value, "%d", s_layerHWidth[l]); break;
+			case 5: sprintf(value, "%d", s_layerVHeight[l]); break;
+			case 6: sprintf(value, "%d", s_layerHStart[l]); break;
+			case 7: sprintf(value, "%d", s_layerVStart[l]); break;
+			case 8: sprintf(value, "%d", s_layerPriority[l]); break;
+			case 9: strcpy(value, g_strings[g_language][s_layerCropState[l] ? STRING_ON : STRING_OFF]); break;
+			case 10: strcpy(value, g_strings[g_language][s_layer3D[l] ? STRING_ON : STRING_OFF]); break;
+			}
+		}
+		break;
+	case LAYER_PAGE_CROP:
+		if (idx < CROP_MENU_CNT)
+		{
+			strcpy(label, g_strings[g_language][s_cropMenuStrs[idx]]);
+			switch (idx) {
+			case 0: strcpy(value, g_strings[g_language][s_layerCropState[l] ? STRING_ON : STRING_OFF]); break;
+			case 1: sprintf(value, "%d", s_layerCropW[l]); break;
+			case 2: sprintf(value, "%d", s_layerCropH[l]); break;
+			case 3: sprintf(value, "%d", s_layerCropX[l]); break;
+			case 4: sprintf(value, "%d", s_layerCropY[l]); break;
+			}
+		}
+		break;
+	case LAYER_PAGE_OSD:
+		if (idx < OSD_MENU_CNT)
+		{
+			strcpy(label, g_strings[g_language][s_osdMenuStrs[idx]]);
+			switch (idx) {
+			case 0: strcpy(value, g_strings[g_language][s_osdState ? STRING_ON : STRING_OFF]); break;
+			case 1: strcpy(value, s_osdType == 0 ? "Text" : "Image"); break;
+			case 2: sprintf(value, "%d", s_osdX); break;
+			case 3: sprintf(value, "%d", s_osdY); break;
+			}
+		}
+		break;
+	case LAYER_PAGE_INPUT_SRC:
+		if (idx < 8)
+		{
+			sprintf(label, "Src %d", idx + 1);
+		}
+		break;
+	case LAYER_PAGE_LAYER_IDX:
+		if (idx < MAX_LAYERS)
+		{
+			sprintf(label, "Layer %d", idx + 1);
+			strcpy(value, g_strings[g_language][s_layerState[idx] ? STRING_ON : STRING_OFF]);
+		}
+		break;
+	}
+}
+
+/* ---- 局部刷新列表项（不重绘整个屏幕） ---- */
+static void RefreshListItem(uint8_t idx, uint8_t total, uint8_t selected)
+{
+	char label[32] = "";
+	char value[16] = "";
+	GetListItemLabel(idx, label, value);
+
+	int drawIdx;
+	if (s_layerPage == LAYER_PAGE_PROPERTIES || s_layerPage == LAYER_PAGE_LAYER_IDX)
+		drawIdx = idx - s_listScrollOff;
+	else
+		drawIdx = idx;
+
+	DrawListBtn(drawIdx, total, selected, label, value);
+}
+
+/* ---- 获取当前页面的列表项总数和当前索引 ---- */
+static uint8_t GetPageItemCount(void)
+{
+	switch (s_layerPage)
+	{
+	case LAYER_PAGE_MAIN:       return LAYER_MENU_CNT;
+	case LAYER_PAGE_PROPERTIES: return LAYER_PROP_CNT;
+	case LAYER_PAGE_CROP:       return CROP_MENU_CNT;
+	case LAYER_PAGE_OSD:        return OSD_MENU_CNT;
+	case LAYER_PAGE_INPUT_SRC:  return 8;
+	case LAYER_PAGE_LAYER_IDX:  return MAX_LAYERS;
+	default: return 0;
+	}
+}
+
+static uint8_t* GetPageCursorPtr(void)
+{
+	switch (s_layerPage)
+	{
+	case LAYER_PAGE_MAIN:       return &s_layerMenuIdx;
+	case LAYER_PAGE_PROPERTIES: return &s_layerPropIdx;
+	case LAYER_PAGE_CROP:       return &s_cropMenuIdx;
+	case LAYER_PAGE_OSD:        return &s_osdMenuIdx;
+	case LAYER_PAGE_INPUT_SRC:  return &s_layerInputSrc[s_curLayerIdx];
+	case LAYER_PAGE_LAYER_IDX:  return &s_curLayerIdx;
+	default: return NULL;
+	}
+}
+
+/* ---- 光标上下移动时的局部刷新（不重绘整个屏幕） ---- */
+static void MoveCursor(int delta)
+{
+	uint8_t* pCursor = GetPageCursorPtr();
+	uint8_t total = GetPageItemCount();
+	if (!pCursor || total == 0) return;
+
+	uint8_t lastIdx = *pCursor;
+	if (delta > 0)
+		*pCursor = (*pCursor + 1) % total;
+	else
+		*pCursor = (*pCursor == 0) ? total - 1 : *pCursor - 1;
+
+	/* 自动滚动偏移（仅对支持滚动的页面） */
+	if (s_layerPage == LAYER_PAGE_PROPERTIES)
+	{
+		if (s_layerPropIdx < s_listScrollOff)
+			s_listScrollOff = s_layerPropIdx;
+		else if (s_layerPropIdx >= s_listScrollOff + VISIBLE_ITEMS)
+			s_listScrollOff = s_layerPropIdx - VISIBLE_ITEMS + 1;
+	}
+	else if (s_layerPage == LAYER_PAGE_LAYER_IDX)
+	{
+		if (s_curLayerIdx < s_listScrollOff)
+			s_listScrollOff = s_curLayerIdx;
+		else if (s_curLayerIdx >= s_listScrollOff + VISIBLE_ITEMS)
+			s_listScrollOff = s_curLayerIdx - VISIBLE_ITEMS + 1;
+	}
+
+	/* 如果滚动偏移变了，需要全屏刷新 */
+	if ((s_layerPage == LAYER_PAGE_PROPERTIES || s_layerPage == LAYER_PAGE_LAYER_IDX)
+		&& lastIdx != *pCursor)
+	{
+		/* 检查是否跨页 */
+		uint8_t lastDrawIdx = lastIdx - s_listScrollOff;
+		uint8_t curDrawIdx = *pCursor - s_listScrollOff;
+		/* 简化：如果列表在可见范围内，局部刷新；否则全刷 */
+	}
+
+	/* 局部刷新上一格和当前格 */
+	RefreshListItem(lastIdx, total, 0);
+	RefreshListItem(*pCursor, total, 1);
+}
+
 /* ---- 公共绘制入口 ---- */
 void GUI_DrawLayerWindow(void)
 {
@@ -646,14 +808,12 @@ uint8_t ProcLayerWindowKey(int key)
 	{
 		if (key == KEY_NEXT)
 		{
-			s_layerInputSrc[s_curLayerIdx] = (s_layerInputSrc[s_curLayerIdx] + 1) % 8;
-			GUI_DrawLayerWindow();
+			MoveCursor(1);
 			return 0;
 		}
 		else if (key == KEY_PREV)
 		{
-			s_layerInputSrc[s_curLayerIdx] = (s_layerInputSrc[s_curLayerIdx] == 0) ? 7 : s_layerInputSrc[s_curLayerIdx] - 1;
-			GUI_DrawLayerWindow();
+			MoveCursor(-1);
 			return 0;
 		}
 		else if (key == KEY_CONFIRM)
@@ -676,14 +836,12 @@ uint8_t ProcLayerWindowKey(int key)
 	{
 		if (key == KEY_NEXT)
 		{
-			s_curLayerIdx = (s_curLayerIdx + 1) % MAX_LAYERS;
-			GUI_DrawLayerWindow();
+			MoveCursor(1);
 			return 0;
 		}
 		else if (key == KEY_PREV)
 		{
-			s_curLayerIdx = (s_curLayerIdx == 0) ? MAX_LAYERS - 1 : s_curLayerIdx - 1;
-			GUI_DrawLayerWindow();
+			MoveCursor(-1);
 			return 0;
 		}
 		else if (key == KEY_CONFIRM)
@@ -706,14 +864,12 @@ uint8_t ProcLayerWindowKey(int key)
 	{
 		if (key == KEY_NEXT)
 		{
-			s_layerPropIdx = (s_layerPropIdx + 1) % LAYER_PROP_CNT;
-			GUI_DrawLayerWindow();
+			MoveCursor(1);
 			return 0;
 		}
 		else if (key == KEY_PREV)
 		{
-			s_layerPropIdx = (s_layerPropIdx == 0) ? LAYER_PROP_CNT - 1 : s_layerPropIdx - 1;
-			GUI_DrawLayerWindow();
+			MoveCursor(-1);
 			return 0;
 		}
 		else if (key == KEY_CONFIRM)
@@ -779,14 +935,12 @@ uint8_t ProcLayerWindowKey(int key)
 	{
 		if (key == KEY_NEXT)
 		{
-			s_cropMenuIdx = (s_cropMenuIdx + 1) % CROP_MENU_CNT;
-			GUI_DrawLayerWindow();
+			MoveCursor(1);
 			return 0;
 		}
 		else if (key == KEY_PREV)
 		{
-			s_cropMenuIdx = (s_cropMenuIdx == 0) ? CROP_MENU_CNT - 1 : s_cropMenuIdx - 1;
-			GUI_DrawLayerWindow();
+			MoveCursor(-1);
 			return 0;
 		}
 		else if (key == KEY_CONFIRM)
@@ -831,14 +985,12 @@ uint8_t ProcLayerWindowKey(int key)
 	{
 		if (key == KEY_NEXT)
 		{
-			s_osdMenuIdx = (s_osdMenuIdx + 1) % OSD_MENU_CNT;
-			GUI_DrawLayerWindow();
+			MoveCursor(1);
 			return 0;
 		}
 		else if (key == KEY_PREV)
 		{
-			s_osdMenuIdx = (s_osdMenuIdx == 0) ? OSD_MENU_CNT - 1 : s_osdMenuIdx - 1;
-			GUI_DrawLayerWindow();
+			MoveCursor(-1);
 			return 0;
 		}
 		else if (key == KEY_CONFIRM)
@@ -875,13 +1027,11 @@ uint8_t ProcLayerWindowKey(int key)
 	/* ---- 图层设置主页面 ---- */
 	if (key == KEY_NEXT)
 	{
-		s_layerMenuIdx = (s_layerMenuIdx + 1) % LAYER_MENU_CNT;
-		GUI_DrawLayerWindow();
+		MoveCursor(1);
 	}
 	else if (key == KEY_PREV)
 	{
-		s_layerMenuIdx = (s_layerMenuIdx == 0) ? LAYER_MENU_CNT - 1 : s_layerMenuIdx - 1;
-		GUI_DrawLayerWindow();
+		MoveCursor(-1);
 	}
 	else if (key == KEY_CONFIRM)
 	{

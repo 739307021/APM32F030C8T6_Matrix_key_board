@@ -345,6 +345,34 @@ static void ExecuteSceneOp(void)
 	}
 }
 
+/* ---- 局部刷新场景列表项 ---- */
+static void RefreshSceneListItem(uint8_t idx, uint8_t selected)
+{
+	int sceneIdx = s_scenePageOffset + idx;
+	if (sceneIdx >= MAX_SCENES) return;
+
+	char label[24];
+	sprintf(label, "%-12s", s_scenes[sceneIdx].name);
+
+	char val[16];
+	switch (s_scenes[sceneIdx].state)
+	{
+	case SCENE_EMPTY:  strcpy(val, g_strings[g_language][STRING_EMPTY]); break;
+	case SCENE_SAVED:  strcpy(val, g_strings[g_language][STRING_SAVED]); break;
+	case SCENE_IN_USE: strcpy(val, g_strings[g_language][STRING_IN_USE]); break;
+	}
+
+	DrawListBtn2(idx, SCENE_PAGE_SIZE, selected, label, val);
+}
+
+/* ---- 局部刷新主菜单项 ---- */
+static void RefreshSceneMainItem(uint8_t idx, uint8_t selected)
+{
+	if (idx >= SCENE_MAIN_CNT) return;
+	strcpy((char*)s_txtBuf, g_strings[g_language][s_sceneMainStrs[idx]]);
+	DrawListBtn2(idx, SCENE_MAIN_CNT, selected, (char*)s_txtBuf, "");
+}
+
 /* ---- 按键处理 ---- */
 uint8_t ProcSceneWindowKey(int key)
 {
@@ -382,24 +410,32 @@ uint8_t ProcSceneWindowKey(int key)
 	{
 		if (key == KEY_NEXT)
 		{
+			uint8_t lastIdx = s_sceneListIdx;
 			s_sceneListIdx++;
 			if (s_sceneListIdx >= SCENE_PAGE_SIZE ||
 				s_scenePageOffset + s_sceneListIdx >= MAX_SCENES)
 			{
-				/* 翻到下一页 */
+				/* 翻到下一页 - 需要全屏刷新 */
 				s_scenePageOffset += SCENE_PAGE_SIZE;
 				if (s_scenePageOffset >= MAX_SCENES)
 					s_scenePageOffset = 0;
 				s_sceneListIdx = 0;
+				GUI_DrawSceneWindow();
 			}
-			GUI_DrawSceneWindow();
+			else
+			{
+				/* 同页内移动 - 局部刷新 */
+				RefreshSceneListItem(lastIdx, 0);
+				RefreshSceneListItem(s_sceneListIdx, 1);
+			}
 			return 0;
 		}
 		else if (key == KEY_PREV)
 		{
+			uint8_t lastIdx = s_sceneListIdx;
 			if (s_sceneListIdx == 0)
 			{
-				/* 翻到上一页 */
+				/* 翻到上一页 - 需要全屏刷新 */
 				if (s_scenePageOffset == 0)
 					s_scenePageOffset = ((MAX_SCENES - 1) / SCENE_PAGE_SIZE) * SCENE_PAGE_SIZE;
 				else
@@ -407,12 +443,15 @@ uint8_t ProcSceneWindowKey(int key)
 				s_sceneListIdx = SCENE_PAGE_SIZE - 1;
 				if (s_scenePageOffset + s_sceneListIdx >= MAX_SCENES)
 					s_sceneListIdx = (MAX_SCENES % SCENE_PAGE_SIZE) - 1;
+				GUI_DrawSceneWindow();
 			}
 			else
 			{
 				s_sceneListIdx--;
+				/* 同页内移动 - 局部刷新 */
+				RefreshSceneListItem(lastIdx, 0);
+				RefreshSceneListItem(s_sceneListIdx, 1);
 			}
-			GUI_DrawSceneWindow();
 			return 0;
 		}
 		else if (key == KEY_CONFIRM)
@@ -444,13 +483,17 @@ uint8_t ProcSceneWindowKey(int key)
 	/* ---- 场景设置主页面 ---- */
 	if (key == KEY_NEXT)
 	{
+		uint8_t lastIdx = s_sceneMenuIdx;
 		s_sceneMenuIdx = (s_sceneMenuIdx + 1) % SCENE_MAIN_CNT;
-		GUI_DrawSceneWindow();
+		RefreshSceneMainItem(lastIdx, 0);
+		RefreshSceneMainItem(s_sceneMenuIdx, 1);
 	}
 	else if (key == KEY_PREV)
 	{
+		uint8_t lastIdx = s_sceneMenuIdx;
 		s_sceneMenuIdx = (s_sceneMenuIdx == 0) ? SCENE_MAIN_CNT - 1 : s_sceneMenuIdx - 1;
-		GUI_DrawSceneWindow();
+		RefreshSceneMainItem(lastIdx, 0);
+		RefreshSceneMainItem(s_sceneMenuIdx, 1);
 	}
 	else if (key == KEY_CONFIRM)
 	{
