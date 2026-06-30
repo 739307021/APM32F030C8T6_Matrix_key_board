@@ -5,9 +5,9 @@
 #include "delay.h"
 #include "strings.h"
 
-#define BUTTON_CNT  4
+#define BUTTON_CNT  6
 #define BUTTON_W   	130
-#define BUTTON_H		30
+#define BUTTON_H		16
 #define BUTTON_SEP_W	(X_MAX_PIXEL - BUTTON_W)/2
 #define BUTTON_SEP_H	(Y_MAX_PIXEL - BUTTON_H*BUTTON_CNT)/(BUTTON_CNT+1)
 
@@ -21,11 +21,27 @@ extern uint8_t ProcLangWindowKey(int key);
 extern void GUI_DrawAutoLockWindow();
 extern uint8_t ProcAutoLockWindowKey(int key);
 
+extern void GUI_DrawLayerWindow(void);
+extern uint8_t ProcLayerWindowKey(int key);
+
+extern void GUI_DrawSceneWindow(void);
+extern uint8_t ProcSceneWindowKey(int key);
+
+/* 菜单按钮字符串ID映射 */
+static const STRING_ID s_menuBtnStrs[BUTTON_CNT] = {
+	STRING_SET_IP,      /* 设置IP */
+	STRING_RESTORE,     /* 重置 */
+	STRING_LANGUAGE,    /* 语言 */
+	STRING_AUTO_LOCK,   /* 自动锁定 */
+	STRING_LAYER_SET,   /* 图层设置 */
+	STRING_SCENE_SET,   /* 场景设置 */
+};
+
 void GUI_DrawMenuBtn(uint8_t idx, uint8_t selected, uint8_t pushed)
 {
 	int y = BUTTON_SEP_H*(idx+1) + BUTTON_H*idx;
 	
-	strcpy((char*)s_txtBuf, g_strings[g_language][STRING_SET_IP+idx]);
+	strcpy((char*)s_txtBuf, g_strings[g_language][s_menuBtnStrs[idx]]);
 	int numW = strlen((char*)s_txtBuf)*8;
 	int xoff = BUTTON_SEP_W+(BUTTON_W - numW)/2;
 	int yoff = y+(BUTTON_H-16)/2;
@@ -55,10 +71,8 @@ void GUI_DrawMenuBtn(uint8_t idx, uint8_t selected, uint8_t pushed)
 void GUI_DrawMenuWindow()
 {
 	Gui_DrawFrame(0, 0, X_MAX_PIXEL, Y_MAX_PIXEL+1, BLUE, 0xFF);
-	GUI_DrawMenuBtn(0, 1, 0);
-	GUI_DrawMenuBtn(1, 0, 0);
-	GUI_DrawMenuBtn(2, 0, 0);
-	GUI_DrawMenuBtn(3, 0, 0);
+	for (int i = 0; i < BUTTON_CNT; i++)
+		GUI_DrawMenuBtn(i, (i == g_menuIdx) ? 1 : 0, 0);
 	s_curPageType = PT_MENU;
 	g_menuIdx = 0;
 }
@@ -108,6 +122,16 @@ static void onOkKey()
 	{
 		GUI_DrawAutoLockWindow();
 		s_curPageType = PT_SET_AUTO_LOCK;
+	}
+	else if(g_menuIdx == 4)
+	{
+		GUI_DrawLayerWindow();
+		s_curPageType = PT_LAYER_SET;
+	}
+	else if(g_menuIdx == 5)
+	{
+		GUI_DrawSceneWindow();
+		s_curPageType = PT_SCENE_SET;
 	}
 }
 
@@ -169,6 +193,26 @@ uint8_t ProcMenuWindowKey(int key)
 			GUI_DrawMenuWindow();
 			return 0;
 		}
+	}
+	else if(s_curPageType == PT_LAYER_SET)
+	{
+		uint8_t ret = ProcLayerWindowKey(key);
+		if(ret == 0xFF) // cancel, 返回菜单主页
+		{
+			GUI_DrawMenuWindow();
+			return 0;
+		}
+		return 0;
+	}
+	else if(s_curPageType == PT_SCENE_SET)
+	{
+		uint8_t ret = ProcSceneWindowKey(key);
+		if(ret == 0xFF) // cancel, 返回菜单主页
+		{
+			GUI_DrawMenuWindow();
+			return 0;
+		}
+		return 0;
 	}
 	else if(key == KEY_NEXT)
 	{

@@ -16,6 +16,9 @@
 #include "tca9535.h"
 #include "encoder.h"
 
+/* 前面板按键锁定标志 (定义在 matrix_gui.c) */
+extern volatile uint8_t g_isKeyLocked;
+
 /* ---- 蜂鸣器 (PB10) ---- */
 #define BEEP_PORT  GPIOB
 #define BEEP_PIN   GPIO_PIN_10
@@ -45,6 +48,12 @@ static const int keypadIndexMap[KEYPAD_ROWS][KEYPAD_COLS] = {
 static volatile uint8_t keyRawPrev[KEYPAD_KEYS];
 static volatile uint8_t keyDebounce[KEYPAD_KEYS];
 static volatile int     keyDownIndex = -1;
+
+/* 长按取消键检测: CANCEL(index 16) 单独按住 >= 3秒 用于锁定/解锁 */
+#define LOCK_HOLD_MS  3000  /* 3秒 */
+static volatile uint32_t lockHoldStartMs = 0;
+static volatile uint8_t  lockHoldTriggered = 0;   /* 达到3秒立即触发 */
+static volatile uint8_t  lockHoldWaitRelease = 0; /* 触发后等待释放 */
 
 /* 蜂鸣器非阻塞控制 */
 static volatile uint32_t beep_off_ms = 0;
@@ -100,8 +109,8 @@ void Keypad_Init(void)
 
 void Keypad_Task(void)
 {
-    /* 扫描前通知旋钮模块锁定 (仅锁定扫描期间, 约2ms) */
-    encoder_lock_until = HAL_GetTick() + 2;
+    /* 锁定旋钮读取，避免行驱动干扰 PB 引脚 */
+    encoder_locked = 1;
 
     for (int row = 0; row < KEYPAD_ROWS; row++)
     {
@@ -137,40 +146,80 @@ void Keypad_Task(void)
                     keyDebounce[keyIndex]--;
             }
 
-            /* 按下沿检测 */
+            /* 按下沿检测: 亮灯 + 蜂鸣 */
             if (keyDebounce[keyIndex] >= 2 && !keyRawPrev[keyIndex])
             {
                 keyRawPrev[keyIndex] = 1;
-                keyDownIndex = keyIndex;
 
-                /* 点亮对应 LED */
-                TCA9535_SetLED(keyIndex, 1);
+                /* 锁定状态下仅 CANCEL(16)/CONFIRM(17) 亮灯, 其他键不亮 */
+                if (!g_isKeyLocked || keyIndex == 16 || keyIndex == 17)
+                {
+                    TCA9535_SetLED(keyIndex, 1);
+                }
 
                 /* 蜂鸣器响一声 */
                 Beep_Pulse(30);
             }
 
-            /* 释放沿检测 */
+            /* 释放沿检测: 释放时才上报按键事件 */
             if (keyRawPrev[keyIndex] && keyDebounce[keyIndex] == 0)
             {
                 keyRawPrev[keyIndex] = 0;
+                keyDownIndex = keyIndex;   /* 释放时才记录，支持组合键 */
 
-                /* 熄灭对应 LED */
-                TCA9535_SetLED(keyIndex, 0);
+                /* 锁定状态下仅 CANCEL(16)/CONFIRM(17) 灭灯, 其他键不操作LED */
+                if (!g_isKeyLocked || keyIndex == 16 || keyIndex == 17)
+                {
+                    TCA9535_SetLED(keyIndex, 0);
+                }
             }
         }
     }
 
-    /* 扫描结束，所有行恢复高电平 */
-    for (int r = 0; r < KEYPAD_ROWS; r++)
-    {
-        HAL_GPIO_WritePin((GPIO_TypeDef*)keypadRowPort[r], keypadRowPin[r], GPIO_PIN_SET);
-    }
+	/* 扫描结束，所有行恢复高电平 */
+	for (int r = 0; r < KEYPAD_ROWS; r++)
+	{
+		HAL_GPIO_WritePin((GPIO_TypeDef*)keypadRowPort[r], keypadRowPin[r], GPIO_PIN_SET);
+	}
+
+	/* 长按取消键检测: CANCEL(index 16) 单独按住 >= 3秒立即触发，触发后等待释放才允许下次计时 */
+	if (keyRawPrev[16] && !keyRawPrev[17])
+	{
+		if (!lockHoldWaitRelease)
+		{
+			if (lockHoldStartMs == 0)
+			{
+				lockHoldStartMs = HAL_GetTick();
+				lockHoldTriggered = 0;
+			}
+			else if (!lockHoldTriggered && (HAL_GetTick() - lockHoldStartMs >= LOCK_HOLD_MS))
+			{
+				lockHoldTriggered = 1;
+				lockHoldWaitRelease = 1;   /* 触发后必须等释放 */
+			}
+		}
+	}
+	else
+	{
+		lockHoldStartMs = 0;
+		lockHoldWaitRelease = 0;   /* 释放后允许下次计时 */
+	}
+	
+	/* 解锁旋钮读取 */
+	encoder_locked = 0;
 }
 
 int Keypad_GetKey(void)
 {
-    int key = keyDownIndex;
-    keyDownIndex = -1;
-    return key;
+	int key = keyDownIndex;
+	keyDownIndex = -1;
+	return key;
+}
+
+/* 获取并清除长按取消键触发标志 */
+int Keypad_GetLockHold(void)
+{
+	int triggered = lockHoldTriggered;
+	lockHoldTriggered = 0;
+	return triggered;
 }

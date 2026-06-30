@@ -41,6 +41,8 @@ typedef enum
 	PT_SET_IP,
 	PT_SET_LANG,
 	PT_SET_AUTO_LOCK,
+	PT_LAYER_SET,
+	PT_SCENE_SET,
 	
 }PAGE_TYPE;
 
@@ -66,6 +68,7 @@ extern volatile uint8_t g_isInitEnd;
 extern volatile uint8_t g_language;
 extern volatile uint8_t g_deviceVer[16];
 extern volatile uint8_t g_isBackLightOn;
+extern volatile uint8_t g_isKeyLocked;
 extern volatile uint8_t g_inputCnt;
 extern volatile uint8_t g_outputCnt;
 

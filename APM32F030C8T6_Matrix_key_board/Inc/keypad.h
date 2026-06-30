@@ -30,6 +30,9 @@ void Keypad_Task(void);
 /* 获取当前按下的按键索引 (0~17), 无按键返回 -1 */
 int Keypad_GetKey(void);
 
+/* 获取并清除长按取消键(CANCEL单独3s)触发标志, 1=已触发 */
+int Keypad_GetLockHold(void);
+
 /* 蜂鸣器非阻塞任务 */
 void Beep_Task(void);
 

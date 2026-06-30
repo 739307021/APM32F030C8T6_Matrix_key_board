@@ -88,7 +88,9 @@ $(SRC_DIR)/strings.c \
 $(SRC_DIR)/keypad.c \
 $(SRC_DIR)/encoder.c \
 $(SRC_DIR)/tca9535.c \
-$(SRC_DIR)/auto_lock_window.c
+$(SRC_DIR)/auto_lock_window.c \
+$(SRC_DIR)/layer_window.c \
+$(SRC_DIR)/scene_window.c
 
 # HAL Driver sources (only those used by the project)
 C_SOURCES += \

@@ -17,6 +17,7 @@ volatile uint8_t g_language;
 volatile uint8_t g_isInitEnd = 0;
 volatile uint8_t g_deviceVer[16];
 volatile uint8_t g_isBackLightOn;
+volatile uint8_t g_isKeyLocked = 0;
 volatile uint8_t g_inputCnt = 8;
 volatile uint8_t g_outputCnt = 24;
 
@@ -34,7 +35,7 @@ void GUI_Init()
 	g_modalFlag[0] = 0x36;
 	g_modalFlag[1] = 0x47;
 	g_inputFlag = 0x37;
-	g_language = 0;
+	g_language = 1;
 	
 	// GUI_DrawWaitWindow();  // 去除"正在启动...请稍候"显示
 }
@@ -70,6 +71,16 @@ void GUI_DrawStatusBar()
 	
 	GUI_DrawSpeaker();
 	GUI_DrawAudioPort();
+	
+	/* 前面板锁定/解锁图标 - 始终显示 */
+	if(g_isKeyLocked)
+	{
+		GUI_DrawImage((uint8_t*)lock_icon, 2, 4, 20, 20, BLUE2);
+	}
+	else
+	{
+		GUI_DrawImage((uint8_t*)unlock_icon, 2, 4, 20, 20, BLUE2);
+	}
 }
 
 void GUI_DrawOneInput(int idx)
@@ -99,6 +110,16 @@ void GUI_DrawTitleBar()
 	GUI_DrawLogo();
 	// todo: draw input status
 	GUI_DrawInputFlag();
+
+	/* 前面板锁定/解锁图标 - 标题栏左上角(始终显示) */
+	if(g_isKeyLocked)
+	{
+		GUI_DrawImage((uint8_t*)lock_icon, 2, 4, 20, 20, BLUE2);
+	}
+	else
+	{
+		GUI_DrawImage((uint8_t*)unlock_icon, 2, 4, 20, 20, BLUE2);
+	}
 }
 
 // 输入参数是从1开始的数字

@@ -6,9 +6,9 @@
 #include "matrix_gui.h"
 #include "menu_window.h"
 
-#define ERROR_BEEP  beep(100, 1)
-#define OK_BEEP			beep(100, 1)
-#define DONE_BEEP   beep(100, 2)
+#define ERROR_BEEP  beep(30, 1)
+#define OK_BEEP			beep(30, 1)
+#define DONE_BEEP   beep(30, 1)
 
 typedef enum
 {
@@ -51,10 +51,15 @@ static void procIdleState(int key)
 		g_curState = STATE_SEL_INPUT_PORT;
 		GUI_DrawSwitchPage(key, FP_NONE);
 	}
-	else if(key == KEY_MENU)
+	else if(key == KEY_CONFIRM)
 	{
 		GUI_DrawMenuWindow();
 		g_curState = STATE_MENU;
+	}
+	else if(key == KEY_PRESET)
+	{
+		// todo: PRESET 新功能
+		OK_BEEP;
 	}
 	else if(key == KEY_P2P)
 	{

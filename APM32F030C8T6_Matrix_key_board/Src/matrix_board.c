@@ -8,7 +8,7 @@
 #include "keypad.h"
 
 /**
- * beep - 阻塞式蜂鸣器 (PB10)
+ * beep - 阻塞式蜂鸣器 (PB10), 短促提示音
  */
 void beep(int timeInMs, int loopCnt)
 {
@@ -20,7 +20,7 @@ void beep(int timeInMs, int loopCnt)
 		loopCnt--;
 
 		if (loopCnt > 0)
-			Delay_ms(200);
+			Delay_ms(80);
 	}
 }
 

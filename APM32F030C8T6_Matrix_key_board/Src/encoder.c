@@ -30,6 +30,7 @@ extern UART_HandleTypeDef huart1;
 #define ENC_PPR     30  /* 每圈脉冲数 (定位数) */
 
 volatile uint32_t encoder_lock_until = 0;
+volatile uint8_t  encoder_locked = 0;  /* 1=按键扫描中, 跳过旋钮读取 */
 
 /* 旋钮状态 */
 static volatile int32_t encoder_value    = 0;  /* 累计值 */
@@ -46,7 +47,7 @@ static int Encoder_Poll(void)
     enc_poll_cnt++;
 
     /* 按键扫描期间跳过读取 (避免行驱动干扰 PB 引脚) */
-    if (HAL_GetTick() < encoder_lock_until)
+    if (encoder_locked)
     {
         return 0;
     }

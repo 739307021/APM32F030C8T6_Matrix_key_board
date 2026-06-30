@@ -63,6 +63,9 @@ extern volatile int32_t g_autoLockCountdown;
 extern const int16_t s_lockTimes[7];
 static uint32_t s_lastSecondTick = 0;
 
+/* 前面板按键锁定相关 */
+extern volatile uint8_t g_isKeyLocked;
+
 /* 重置自动锁定倒计时 */
 static void resetAutoLockCountdown(void)
 {
@@ -204,7 +207,7 @@ int main(void)
 	
 	g_isInitEnd = 1;
 		
-	beep(100, 2);
+	beep(30, 1);
 	
   /* USER CODE END 2 */
 
@@ -260,6 +263,11 @@ int main(void)
 			{
 				wakeScreen();
 			}
+			else if(g_isKeyLocked)
+			{
+				/* 前面板已锁定，仅响应旋钮唤醒 */
+				resetAutoLockCountdown();
+			}
 			else
 			{
 				processKey(key);
@@ -267,6 +275,28 @@ int main(void)
 			}
 			
 			g_noKeyDownTims = 0;
+		}
+		
+		/* 长按取消键 3s: 锁定/解锁前面板 */
+		if(Keypad_GetLockHold())
+		{
+			g_isKeyLocked = !g_isKeyLocked;
+			if(g_isKeyLocked)
+			{
+				/* 锁定：强制返回欢迎页 */
+				GUI_DrawWelcomWindow();
+				beep(30, 2);
+			}
+			else
+			{
+				/* 解锁 */
+				beep(30, 1);
+			}
+			/* 刷新状态栏以显示/隐藏锁图标 */
+			GUI_DrawStatusBar();
+
+			/* 丢弃本次组合键释放时产生的按键事件，避免解锁后误触发菜单等操作 */
+			while(Keypad_GetKey() != -1);
 		}
 		
 		Delay_ms(1);		

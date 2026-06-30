@@ -13,8 +13,8 @@
 
 #include "main.h"
 
-/* 锁定时间戳 (由 keypad 模块设置, 防止 GPIOB 干扰) */
-extern volatile uint32_t encoder_lock_until;
+/* 锁定标志 (由 keypad 模块设置, 防止 GPIOB 干扰) */
+extern volatile uint8_t encoder_locked;
 
 void Encoder_Init(void);
 void Encoder_Task(void);
