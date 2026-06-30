@@ -1,0 +1,19 @@
+# 编译产物
+build/
+*.o
+*.elf
+*.hex
+*.bin
+*.lst
+*.map
+*.d
+
+# IDE 文件
+*.uvguix.*
+*.scvd
+JLinkLog.txt
+JLinkSettings.ini
+
+# 临时文件
+*.bak
+*.tmp

@@ -1,0 +1,34 @@
+
+#if !defined __STRINGS_H__
+#define __STRINGS_H__
+
+#define LANG_CNT   2
+
+typedef enum
+{
+	STRING_CHECK = 0,
+	
+	STRING_SET_IP,
+	STRING_RESTORE,
+	STRING_LANGUAGE,
+	STRING_SCREEN_OFF,
+	STRING_AUTO_LOCK,
+	
+	STRING_AV,
+	STRING_AUDIO,
+	STRING_SAVE,
+	STRING_RECALL,
+	STRING_ALL,
+	STRING_P2P,
+	
+	STRING_WELCOM,
+	STRING_WAIT,
+	
+	STRINGS_CNT,
+	
+}STRING_ID;
+
+extern const char* g_strings[LANG_CNT][STRINGS_CNT];
+
+
+#endif
