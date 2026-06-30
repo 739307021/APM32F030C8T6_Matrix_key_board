@@ -6,6 +6,8 @@
 #include "matrix_gui.h"
 #include "menu_window.h"
 
+extern uint8_t g_menuIdx;
+
 #define ERROR_BEEP  beep(30, 1)
 #define OK_BEEP			beep(30, 1)
 #define DONE_BEEP   beep(30, 1)
@@ -53,6 +55,7 @@ static void procIdleState(int key)
 	}
 	else if(key == KEY_CONFIRM)
 	{
+		g_menuIdx = 0;  // 从欢迎页进入菜单时重置到第一行
 		GUI_DrawMenuWindow();
 		g_curState = STATE_MENU;
 	}

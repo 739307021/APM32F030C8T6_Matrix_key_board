@@ -71,10 +71,10 @@ void GUI_DrawMenuBtn(uint8_t idx, uint8_t selected, uint8_t pushed)
 void GUI_DrawMenuWindow()
 {
 	Gui_DrawFrame(0, 0, X_MAX_PIXEL, Y_MAX_PIXEL+1, BLUE, 0xFF);
+	
 	for (int i = 0; i < BUTTON_CNT; i++)
 		GUI_DrawMenuBtn(i, (i == g_menuIdx) ? 1 : 0, 0);
 	s_curPageType = PT_MENU;
-	g_menuIdx = 0;
 }
 
 static void onNextKey()
